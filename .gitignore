@@ -1,0 +1,8 @@
+# dados pessoais: ficam só no computador
+nomes.txt
+*.jpg
+*.jpeg
+*.heic
+
+__pycache__/
+*.pyc
