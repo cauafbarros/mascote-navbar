@@ -5,6 +5,7 @@ Clique direito: menu (ficar paradas, brincar agora, iniciar com o Windows, sair)
 Só usa a biblioteca padrão. Requer Python 3.10+ (Windows 10/11).
 """
 import ctypes
+import datetime
 import os
 import random
 import shutil
@@ -30,7 +31,8 @@ CHAVE_RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 NOME_RUN = "MascoteClaude"
 QUADRO_MS = 90
 SONO_S = 180  # segundos sem interação até dormirem
-PALCO_L, PALCO_A = 104, 40  # tamanho do palco, em células do desenho
+PALCO_L, PALCO_A = 104, 46  # tamanho do palco, em células do desenho
+TOPO = 7  # linhas livres acima da cabeça, para os chapéus
 FOLGA = 36  # quanto a dupla, junta, pode se deslocar dentro do palco
 PASSEIO = 0.7  # células por quadro
 TRANSPARENTE = "#010203" if IS_WINDOWS else "#bfe3f5"
@@ -48,6 +50,9 @@ CORES = {
     "S": "#35303a", "N": "#1c1618", "V": "#a9dc2a", "u": "#6c9a14", "C": "#e3c9a4",
     # comuns
     "E": "#3a1f12", "b": "#ffffff", "z": "#4a74bd", "B": "#e8483f", "y": "#ffd45c",
+    # fantasias
+    "P": "#8a4fc4", "A": "#3f9fd8", "G": "#2f9e4f", "Y": "#f5c52f", "O": "#e8c56a", "o": "#c2933a",
+    "H": "#f08fb0", "L": "#ee8a2b", "Q": "#4b2e6e", "q": "#6f479c",
 }
 
 
@@ -153,6 +158,76 @@ BEAGLE = {
 }
 RACAS = {"labrador": LABRADOR, "beagle": BEAGLE}
 
+# meio da cabeça (coluna), de lado e de frente: onde os chapéus são centralizados
+LABRADOR["meio"], BEAGLE["meio"] = (6, 6), (5, 6)
+
+# Fantasias: (coluna que fica no meio da cabeça, desenho). A última linha encosta na testa.
+FANTASIAS = {
+    "Natal": (7, _g("""...RRRRR..... ..RRRRRRRR... .RRRrRRRRRR.. .RRr.RRRRRRR. WWW.RRRRRRRR.
+        WWW.RRRRRRRR. ...WWWWWWWWWW ...WWWWWWWWWW""")),
+    "Ano Novo": (4, _g("""...Y.Y... ....Y.... ...YYY... ....P.... ...PPA... ...PAA... ..PAAPP.. ..AAPPA..
+        .YYYYYYY.""")),
+    "Carnaval": (5, _g(""".....A..... ..P..A..G.. .PPP.A.GGG. .PPPAAAGGG. ..PPPAGGG.. ...PPAGG...
+        ..YYYYYYY.. ..YRYAYRY..""")),
+    "Páscoa": (4, _g(".WW...WW. WHW...WHW WHW...WHW WHW...WHW WHW...WHW .WHW.WHW. .WWWWWWW.")),
+    "Dia das Mães": (6, _g(".H.H.. HHHHH. .HYH.. HHHHH. .HGH.. ...GG.")),
+    "Dia dos Namorados": (5, _g("""RR.RR.RR.RR RRRRR.RRRRR .RRR...RRR. ..R.....R.. ..S.....S.. ...S...S...
+        ..rrrrrrr..""")),
+    "São João": (7, _g("""....OOOOOO..... ...OOOoOOOO.... ...OoOOOoOO.... ...RRRRRRRR.... .OOOOOOOOOOOOO.
+        OoOOoOOoOOoOOoO""")),
+    "Dia dos Pais": (6, _g("....SS.SS.... ...SSSSSSS... ...SSSSSSS... ...wwwwwww... SSSSSSSSSSSSS")),
+    "Independência": (4, _g("...GGG..... .GGGYGGG... GGGYYYGGG.. GGYYAYYGG.. GGGYYYGGG.. YYYYYYYYYYY")),
+    "Dia das Crianças": (4, _g("RRRR.AAAA ....S.... ...YYY... .RRYYYAA. RRRYYYAAA RRRYYYAAA")),
+    "Halloween": (6, _g("""..QQQ........ ...QQQQ...... ....QQQQ..... ....QQQQQ.... ...QQQQQQ....
+        ...LLYYLLL... ..QQQQQQQQQ.. qQqQqQqQqQqQq""")),
+}
+
+
+def pascoa(ano):
+    """Domingo de Páscoa (algoritmo gregoriano anônimo)."""
+    a, b, c = ano % 19, ano // 100, ano % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    l = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    mes, dia = divmod(h + l - 7 * m + 114, 31)
+    return datetime.date(ano, mes, dia + 1)
+
+
+def segundo_domingo(ano, mes):
+    primeiro = datetime.date(ano, mes, 1)
+    return primeiro + datetime.timedelta(days=(6 - primeiro.weekday()) % 7 + 7)
+
+
+def datas_do_ano(ano):
+    """[(fantasia, primeiro dia, último dia)] de cada data comemorativa."""
+    dia, p = lambda mes, d: datetime.date(ano, mes, d), pascoa(ano)
+    antes = lambda n: p - datetime.timedelta(days=n)
+    maes, pais = segundo_domingo(ano, 5), segundo_domingo(ano, 8)
+    return [
+        ("Ano Novo", datetime.date(ano - 1, 12, 31), dia(1, 1)),
+        ("Carnaval", antes(50), antes(46)),  # sábado até a Quarta-feira de Cinzas
+        ("Páscoa", antes(2), p),  # Sexta-feira Santa até o domingo
+        ("Dia das Mães", maes, maes),
+        ("Dia dos Namorados", dia(6, 12), dia(6, 12)),
+        ("São João", dia(6, 23), dia(6, 24)),
+        ("Dia dos Pais", pais, pais),
+        ("Independência", dia(9, 7), dia(9, 7)),
+        ("Dia das Crianças", dia(10, 12), dia(10, 12)),
+        ("Halloween", dia(10, 31), dia(10, 31)),
+        ("Natal", dia(12, 24), dia(12, 25)),
+        ("Ano Novo", dia(12, 31), datetime.date(ano + 1, 1, 1)),
+    ]
+
+
+def fantasia_do_dia(hoje):
+    """Fantasia de 1 dia antes até o fim da data, ou None nos dias comuns."""
+    vespera = datetime.timedelta(days=1)
+    for nome, inicio, fim in datas_do_ano(hoje.year):
+        if inicio - vespera <= hoje <= fim:
+            return nome
+    return None
+
+
 # fase do passo: (avanço da pata, quanto ela levanta)
 PASSO = [(2, 0), (0, 0), (-2, 0), (0, 2)]
 BOLA = _g(".BBB. ByBBB BBBBB BBBBB .BBB.")
@@ -193,9 +268,10 @@ def _fechar_olhos(linhas, cor):
 def _compor(raca, camadas):
     """Empilha as partes. Cada camada é (pixels, linha a partir da qual o contorno
     cobre o que está embaixo); None = contorno só onde não há nada."""
-    larg, alt = raca["tam"]
+    larg, alt = raca["tam"][0], raca["tam"][1] + TOPO
     grade = [["."] * larg for _ in range(alt)]
     for pixels, cobre in camadas:
+        pixels = {(x, y + TOPO): cor for (x, y), cor in pixels.items()}
         topo = min(y for _, y in pixels)
         borda = {(x + i, y + j) for x, y in pixels
                  for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))} - pixels.keys()
@@ -209,13 +285,19 @@ def _compor(raca, camadas):
     return ["".join(linha) for linha in grade]
 
 
-def _quadro(raca, pose, fase=0, fechado=False, rabo=0):
+def _quadro(raca, pose, fase=0, fechado=False, rabo=0, fantasia=None):
     """Monta um quadro da cachorra virada para a direita."""
     chao = raca["tam"][1] - 2
     cabeca = _fechar_olhos(raca["cabeca"], raca["fundo"]) if fechado else raca["cabeca"]
     frente = _fechar_olhos(raca["frente"], raca["fundo"]) if fechado else raca["frente"]
     longe, perto = raca["longe"], raca["perto"]
     a = raca["em_pe"]
+
+    def chapeu(pos, vista):
+        if not fantasia:
+            return []
+        meio, desenho = FANTASIAS[fantasia]
+        return [(_parte(desenho, (pos[0] + raca["meio"][vista] - meio, pos[1] + 2 - len(desenho))), 0)]
 
     def cabeca_de_frente(pos):  # olhando para quem está na tela
         larg = len(frente[0])
@@ -224,10 +306,10 @@ def _quadro(raca, pose, fase=0, fechado=False, rabo=0):
         return [(_parte(raca["coleira_f"], (pos[0] + (larg - 11) // 2, pos[1] + len(frente) - 1)), 0),
                 (_parte(frente, pos), 0),
                 (_parte(orelha, (ex - len(orelha[0]) + 2, ey)), 0),
-                (_parte([l[::-1] for l in orelha], (ex + larg - 2, ey)), 0)]
+                (_parte([l[::-1] for l in orelha], (ex + larg - 2, ey)), 0)] + chapeu(pos, 1)
 
     def cabeca_de_lado(anc):
-        return [(_parte(cabeca, anc["cabeca"]), 0), (_parte(raca["orelha"], anc["orelha"]), 0)]
+        return [(_parte(cabeca, anc["cabeca"]), 0), (_parte(raca["orelha"], anc["orelha"]), 0)] + chapeu(anc["cabeca"], 0)
 
     if pose in ("pe", "andar", "salto"):
         sobe = 1 if pose == "andar" and fase % 2 else 0
@@ -248,7 +330,7 @@ def _quadro(raca, pose, fase=0, fechado=False, rabo=0):
                    (patas[2], 3), (patas[3], 3),
                    (_parte(raca["pescoco"], dy(a["pescoco"])), None)]
         lado = cabeca_de_lado({"cabeca": dy(a["cabeca"]), "orelha": dy(a["orelha"])})
-        camadas += [lado[0], (_parte(raca["coleira"], dy(a["coleira"])), 0), lado[1]]
+        camadas += [lado[0], (_parte(raca["coleira"], dy(a["coleira"])), 0), *lado[1:]]
     elif pose == "senta":
         s = raca["senta"]
         x, y = s["patas"]
@@ -301,12 +383,12 @@ POSES = {
 }
 
 
-def montar_grades():
+def montar_grades(fantasia=None):
     """Devolve {(cachorra, quadro, espelhado): linhas}."""
     grades = {}
     for nome, raca in RACAS.items():
         for quadro, opcoes in POSES.items():
-            linhas = _quadro(raca, **{"pose": quadro, **opcoes})
+            linhas = _quadro(raca, **{"pose": quadro, "fantasia": fantasia, **opcoes})
             grades[nome, quadro, False] = linhas
             grades[nome, quadro, True] = [l[::-1] for l in linhas]
     return grades
@@ -606,7 +688,7 @@ class Cachorra:
 
     def __init__(self, raca, nome, x, fase):
         self.raca, self.nome, self.x, self.fase = raca, nome, float(x), fase
-        self.larg, self.alt = RACAS[raca]["tam"]
+        self.larg, self.alt = RACAS[raca]["tam"][0], RACAS[raca]["tam"][1] + TOPO
         self.y = 0  # altura do salto
         self.pose, self.espelhada = "pe", False
         self.item = None
@@ -628,7 +710,7 @@ class Cachorra:
         x, y = RACAS[self.raca]["boca"]
         if self.espelhada:
             x = self.larg - 1 - x
-        return self.x + x, self.alt - y + self.y
+        return self.x + x, self.alt - TOPO - y + self.y
 
 
 class Mascote:
@@ -638,9 +720,9 @@ class Mascote:
         self.escala = dpi / 96
         self.zoom = max(2, round(3 * self.escala))
         self.zoom_letra = max(2, round(2 * self.escala))
-        # cada imagem é criada uma única vez e fica guardada aqui
-        self.grades = montar_grades()
-        self.imagens = {k: criar_imagem(root, g, self.zoom) for k, g in self.grades.items()}
+        self.escolha = "automática"  # ou "nenhuma", ou o nome de uma fantasia
+        self.duas = ()
+        self.vestir()
         self.img_bola = criar_imagem(root, BOLA, self.zoom)
         self.img_z = criar_imagem(root, LETRA_Z, self.zoom)
         self.larg, self.alt = PALCO_L * self.zoom, PALCO_A * self.zoom
@@ -696,6 +778,30 @@ class Mascote:
         self.posicionar()
         self.animar()
         self.vigiar()
+
+    # ----- fantasias
+    def vestir(self):
+        """Redesenha as duas só quando a fantasia muda."""
+        nova = {"automática": fantasia_do_dia(datetime.date.today()), "nenhuma": None}.get(
+            self.escolha, self.escolha)
+        if hasattr(self, "imagens") and nova == self.fantasia:
+            return
+        self.fantasia = nova
+        self.grades = montar_grades(nova)
+        antigas = getattr(self, "imagens", None)  # vivas até as novas entrarem na tela
+        self.imagens = {k: criar_imagem(self.root, g, self.zoom) for k, g in self.grades.items()}
+        for c in self.duas:
+            c.desenhado = None
+        if self.duas:
+            self.desenhar()
+        del antigas
+
+    def provar_fantasia(self):
+        """Passa para a próxima fantasia e mantém o menu aberto."""
+        opcoes = ["automática", *FANTASIAS, "nenhuma"]
+        self.escolha = opcoes[(opcoes.index(self.escolha) + 1) % len(opcoes)]
+        self.vestir()
+        self.abrir_menu(None, foco=2)
 
     # ----- posição e desenho
     def posicionar(self):
@@ -932,7 +1038,7 @@ class Mascote:
         t = 0
         while True:  # só acorda com um clique
             sobe = t // 4 % 8
-            self.por(self.z, self.base + 34 + sobe // 2, 14 + sobe, len(LETRA_Z))
+            self.por(self.z, self.base + 34 + sobe // 2, (23 if self.fantasia else 14) + sobe, len(LETRA_Z))
             t += 1
             yield
 
@@ -983,6 +1089,8 @@ class Mascote:
                 self.root.deiconify()
                 self.root.attributes("-topmost", True)
         self.segundos += 1
+        if self.segundos % 60 == 0:  # virou o dia?
+            self.vestir()
         if not cheia and self.segundos % 3 == 0:
             self.area = area_util(self.root)
             self.posicionar()
@@ -1070,20 +1178,21 @@ class Mascote:
             else:
                 self.abrir_balao()
 
-    def abrir_menu(self, _ev):
+    def abrir_menu(self, _ev, foco=0):
         """Menu do botão direito, no mesmo estilo do balão."""
         self.ultima_interacao = time.monotonic()
         self.esconder_nome()
         self.nova_janela()
         itens = [("Ficar paradas", self.alternar_paradas, self.paradas),
                  ("Brincar agora", self.brincar_agora, "vazio"),
+                 (f"Fantasia: {self.escolha}", self.provar_fantasia, "vazio"),
                  ("Iniciar com o Windows", self.alternar_inicio, inicia_com_windows()),
                  ("Sair", self.root.destroy, "vazio")]
-        larg = max(pixels_texto(texto)[1] for texto, _, _ in itens) + 26
+        larg = max(pixels_texto(texto)[1] for texto in ("Iniciar com o Windows", "Fantasia: Dia dos Namorados")) + 26
         for texto, acao, marca in itens:
             self.botoes.append(BotaoPixel(self.quadro, texto, acao, larg, self.zoom_letra, marca))
             self.botoes[-1].pack(pady=self.zoom_letra)
-        self.mostrar_janela()
+        self.mostrar_janela(foco)
 
     def alternar_paradas(self):
         self.paradas = not self.paradas
@@ -1122,12 +1231,12 @@ class Mascote:
         for tecla, delta in (("Left", -1), ("Up", -1), ("Right", 1), ("Down", 1)):
             b.bind(f"<{tecla}>", lambda e, d=delta: self.andar_foco(d))
 
-    def mostrar_janela(self):
+    def mostrar_janela(self, foco=0):
         self.trocar_cena("atencao")
         self.posicionar_balao()
         self.balao.deiconify()
         self.balao.lift()
-        self.botoes[0].focus_force()
+        self.botoes[foco].focus_force()
 
     def texto(self, linhas, cor, negrito=False):
         """Label com texto em pixel art (a imagem fica guardada no próprio label)."""
@@ -1161,7 +1270,7 @@ class Mascote:
         esq, topo, dir_, base = self.area
         meio = self.x + sum(c.centro for c in self.duas) / 2 * self.zoom  # entre as duas
         x = min(max(int(meio - w / 2), esq + 4), dir_ - w - 4)
-        y = max(base - 32 * self.zoom - h - 6, topo + 4)
+        y = max(base - (32 + (TOPO if self.fantasia else 0)) * self.zoom - h - 6, topo + 4)
         b.geometry(f"{w}x{h}+{x}+{y}")
 
     def conferir_foco(self):

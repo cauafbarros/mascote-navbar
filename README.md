@@ -10,8 +10,31 @@ Duas cachorrinhas em pixel art, uma labrador champanhe e uma beagle tricolor, qu
 - **Clique esquerdo:** pergunta onde abrir o Claude (App, Navegador ou Terminal).
 - Ficam só em cima da bandeja, da setinha até o relógio.
 - **Arrastar:** muda as duas de lugar dentro dessa área.
-- **Clique direito:** ficar paradas, brincar agora, iniciar com o Windows ou sair.
+- **Clique direito:** ficar paradas, brincar agora, provar fantasias, iniciar com o Windows ou sair.
+- Usam uma fantasia nas datas comemorativas.
 - Somem quando há um programa em tela cheia.
+
+## Fantasias
+
+![As duas com cada uma das fantasias](imagens/fantasias.png)
+
+Elas se vestem 1 dia antes e ficam assim até o fim da data.
+
+| Data | Fantasia aparece |
+|---|---|
+| Ano Novo | 30/12 a 01/01 |
+| Carnaval | de sexta à Quarta-feira de Cinzas |
+| Páscoa | de quinta ao domingo de Páscoa |
+| Dia das Mães | sábado e domingo (segundo domingo de maio) |
+| Dia dos Namorados | 11 e 12/06 |
+| São João | 22 a 24/06 |
+| Dia dos Pais | sábado e domingo (segundo domingo de agosto) |
+| Independência | 06 e 07/09 |
+| Dia das Crianças | 11 e 12/10 |
+| Halloween | 30 e 31/10 |
+| Natal | 23 a 25/12 |
+
+As datas móveis são calculadas para qualquer ano.
 
 ## Requisitos
 
