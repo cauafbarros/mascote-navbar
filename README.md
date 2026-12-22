@@ -2,7 +2,7 @@
 
 Mascotes em pixel art que ficam em cima da barra de tarefas do Windows e abrem o Claude. Quem vem primeiro são a Mila e a Leia, uma labrador champanhe e uma beagle tricolor.
 
-![Os nove mascotes lado a lado](imagens/mascotes.png)
+![Os nove mascotes em ação](imagens/mascotes.gif)
 
 ## Os mascotes
 
@@ -18,6 +18,16 @@ Mascotes em pixel art que ficam em cima da barra de tarefas do Windows e abrem o
 | Cafezinho | Uma xícara com pires | Balança, transborda e cora, ganha biscoito, vai esvaziando e é enchida pelo bule |
 | Servidorzinho | Um servidor de bolso | Pisca os LEDs, esquenta e liga o ventilador, reinicia com barra de progresso e ganha cafuné |
 
+![Os nove mascotes lado a lado](imagens/mascotes.png)
+
+A Mila e a Leia, que deram origem ao projeto:
+
+![As duas deitadas, brincando e passeando](imagens/cachorrinhas.png)
+
+## Como trocar
+
+![As listas de mascotes e de fantasias](imagens/menus.png)
+
 Para trocar, clique com o botão direito e escolha **Mascote**: abre uma lista com os nove, e um clique já troca. A escolha fica em `mascote.txt`, na mesma pasta do programa, e vale na próxima vez que ele abrir. Sem o arquivo, voltam a Mila e a Leia.
 
 Em **Fantasia** também abre uma lista, com "automática", as 11 fantasias e "nenhuma". As listas ficam abertas para você experimentar; "Voltar" ou `Esc` retorna ao menu.
@@ -28,6 +38,8 @@ Quando o Crimpinho é o mascote, ele solta uma dica curta de rede num balãozinh
 
 ## Clickzinho e o seu cursor
 
+![As reações do Clickzinho ao cursor](imagens/clickzinho.png)
+
 O Clickzinho é apaixonado pelo cursor do computador. Ele só olha a posição do ponteiro: não move o seu cursor nem captura cliques fora da janela dele.
 
 - Parado, acompanha o cursor com os olhos e se vira para o lado dele.
@@ -37,8 +49,6 @@ O Clickzinho é apaixonado pelo cursor do computador. Ele só olha a posição d
 - Dormindo, solta só um coração quando o cursor passa. Para acordar, é preciso clicar.
 
 As falas usam o mesmo balãozinho das dicas: somem em uns 4 segundos ou com um clique, não tiram o foco e não aparecem com o menu aberto ou com um programa em tela cheia. Para ficar só com as reações, desmarque **Falar com o cursor** no menu.
-
-![As duas deitadas, brincando e passeando](imagens/cachorrinhas.png)
 
 ## O que eles fazem
 
