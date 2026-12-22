@@ -6,7 +6,9 @@ Duas cachorrinhas em pixel art, uma labrador champanhe e uma beagle tricolor, qu
 
 ## O que elas fazem
 
-- Descansam juntas, passeiam, brincam, correm atrás da bolinha e dormem depois de 3 minutos sem interação.
+- Descansam juntas, passeiam, brincam, correm atrás da bolinha e tiram cochilos curtos.
+- Das 00h às 8h só dormem. Um clique acorda, e elas voltam a dormir depois de 3 minutos.
+- Também dormem quando o PC fica 10 minutos sem uso, e acordam quando você volta.
 - **Clique esquerdo:** pergunta onde abrir o Claude (App, Navegador ou Terminal).
 - Ficam só em cima da bandeja, da setinha até o relógio.
 - **Arrastar:** muda as duas de lugar dentro dessa área.
@@ -53,6 +55,6 @@ Se o Claude Code estiver no WSL, troque `TERMINAL = "windows"` por `TERMINAL = "
 
 ## Privacidade
 
-O programa só abre outros programas. Não lê o login do Claude, não faz pedidos à internet por conta própria e só grava no registro do Windows (`HKCU\...\Run`) se você marcar "Iniciar com o Windows".
+O programa só abre outros programas. Para saber se o PC está parado, consulta no Windows há quanto tempo não há uso do mouse e do teclado, sem ler o que é digitado. Não lê o login do Claude, não faz pedidos à internet por conta própria e só grava no registro do Windows (`HKCU\...\Run`) se você marcar "Iniciar com o Windows".
 
 Projeto pessoal, sem vínculo com a Anthropic.

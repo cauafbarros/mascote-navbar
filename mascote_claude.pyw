@@ -30,7 +30,11 @@ URL_INSTALAR = "https://code.claude.com/docs/en/setup"
 CHAVE_RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 NOME_RUN = "MascoteClaude"
 QUADRO_MS = 90
-SONO_S = 180  # segundos sem interação até dormirem
+NOITE = (0, 8)  # das 00h às 8h elas só dormem
+SONO_S = 180  # à noite, segundos até voltarem a dormir depois de um clique
+OCIOSO_S = 600  # segundos sem mouse e teclado no PC até dormirem
+COCHILO_S = (60, 180)  # duração de um cochilo de dia
+ENTRE_COCHILOS_S = (1200, 2400)  # tempo acordadas entre os cochilos
 PALCO_L, PALCO_A = 104, 46  # tamanho do palco, em células do desenho
 TOPO = 7  # linhas livres acima da cabeça, para os chapéus
 FOLGA = 36  # quanto a dupla, junta, pode se deslocar dentro do palco
@@ -621,6 +625,30 @@ def tela_cheia():
         return False
 
 
+def segundos_ocioso():
+    """Há quantos segundos ninguém usa o mouse ou o teclado (só o tempo, nada do que foi digitado)."""
+    if not IS_WINDOWS:
+        return 0
+
+    class UltimoUso(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+    info = UltimoUso(ctypes.sizeof(UltimoUso), 0)
+    u32, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    u32.GetLastInputInfo.argtypes = [ctypes.POINTER(UltimoUso)]
+    u32.GetLastInputInfo.restype = wintypes.BOOL
+    k32.GetTickCount.restype = wintypes.DWORD
+    if not u32.GetLastInputInfo(ctypes.byref(info)):
+        return 0
+    return ((k32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000  # o contador dá a volta
+
+
+def eh_noite():
+    inicio, fim = NOITE
+    hora = datetime.datetime.now().hour
+    return inicio <= hora < fim if inicio <= fim else hora >= inicio or hora < fim
+
+
 def inicia_com_windows():
     if not IS_WINDOWS:
         return False
@@ -756,6 +784,10 @@ class Mascote:
         self.x = self.area[2] - self.larg  # posição da janela
         self.base = 14  # onde a dupla descansa dentro do palco (0 a FOLGA)
         self.ultima_interacao = time.monotonic()
+        if eh_noite():
+            self.ultima_interacao -= SONO_S  # aberto de madrugada: já começam dormindo
+        self.com_sono = eh_noite()
+        self.marcar_cochilo()
         self.segundos = 0
         self.balao = None
         self.fechado_por_foco = 0.0
@@ -848,6 +880,8 @@ class Mascote:
             pesos[1] = 0  # só cenas que não deslocam a janela
         if self.nome_cena != "descanso":  # sempre uma pausa entre as agitadas
             return self.trocar_cena("descanso")
+        if time.monotonic() >= self.hora_do_cochilo:
+            return self.trocar_cena("cochilo")
         self.trocar_cena(random.choices(nomes, pesos)[0])
 
     def pausa(self, quadros, pose):
@@ -1026,17 +1060,33 @@ class Mascote:
             yield
         self.tela.itemconfigure(self.bola, state="hidden")
 
-    def cena_dormir(self):
-        yield from self.ir_para(self.base, self.base + 32)
-        self.lab.olhar(1)
-        self.bea.olhar(-1)
-        self.lab.pose = self.bea.pose = "deita"
-        for _ in range(15):
+    def marcar_cochilo(self):
+        self.hora_do_cochilo = time.monotonic() + random.uniform(*ENTRE_COCHILOS_S)
+
+    def cena_cochilo(self):
+        """Sono curto de dia: acordam sozinhas."""
+        acordar = time.monotonic() + random.uniform(*COCHILO_S)
+        for _ in self.cena_dormir():
+            if time.monotonic() >= acordar:
+                break
             yield
+        self.marcar_cochilo()
+        self.esconder_extras()
+        self.lab.pose = self.bea.pose = "deita"
+        yield from self.pausa(25, "deita")
+
+    def cena_dormir(self):
+        if self.lab.pose != "dorme":  # se já cochilavam, só continuam
+            yield from self.ir_para(self.base, self.base + 32)
+            self.lab.olhar(1)
+            self.bea.olhar(-1)
+            self.lab.pose = self.bea.pose = "deita"
+            for _ in range(15):
+                yield
         self.lab.pose = self.bea.pose = "dorme"  # encostadas
         self.tela.itemconfigure(self.z, state="normal")
         t = 0
-        while True:  # só acorda com um clique
+        while True:  # quem acorda é o clique, o "animar" ou o fim do cochilo
             sobe = t // 4 % 8
             self.por(self.z, self.base + 34 + sobe // 2, (23 if self.fantasia else 14) + sobe, len(LETRA_Z))
             t += 1
@@ -1065,9 +1115,11 @@ class Mascote:
         self.root.after(QUADRO_MS, self.animar)
         if self.oculto or self.arrasto:
             return
-        parado = time.monotonic() - self.ultima_interacao
-        if not self.balao and parado >= SONO_S and self.nome_cena != "dormir":
+        if self.com_sono and not self.balao and self.nome_cena != "dormir":
             self.trocar_cena("dormir")
+        elif self.nome_cena == "dormir" and not self.com_sono:  # amanheceu ou você voltou
+            self.marcar_cochilo()
+            self.trocar_cena("descanso")
         elif self.paradas and self.nome_cena == "passeio":
             self.trocar_cena("descanso")
         try:
@@ -1075,6 +1127,11 @@ class Mascote:
         except StopIteration:
             self.proxima_cena()
         self.desenhar()
+
+    def sentir_sono(self):
+        """Dormem à noite e quando ninguém está usando o PC."""
+        sem_clique = time.monotonic() - self.ultima_interacao
+        self.com_sono = segundos_ocioso() >= OCIOSO_S or (eh_noite() and sem_clique >= SONO_S)
 
     def vigiar(self):
         """A cada segundo: tela cheia; a cada 3 s: área útil e sempre-no-topo."""
@@ -1088,6 +1145,7 @@ class Mascote:
             else:
                 self.root.deiconify()
                 self.root.attributes("-topmost", True)
+        self.sentir_sono()
         self.segundos += 1
         if self.segundos % 60 == 0:  # virou o dia?
             self.vestir()
@@ -1143,7 +1201,9 @@ class Mascote:
         aberto = bool(self.balao) or time.monotonic() - self.fechado_por_foco < 0.3
         self.arrasto = (ev.x_root, self.x, False, aberto)
         self.x_antes = [c.x for c in self.duas]
-        if self.nome_cena == "dormir":
+        self.com_sono = False
+        if self.nome_cena in ("dormir", "cochilo"):
+            self.marcar_cochilo()
             self.trocar_cena("descanso")
 
     def arrastou(self, ev):
