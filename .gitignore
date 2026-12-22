@@ -1,5 +1,6 @@
 # dados pessoais: ficam só no computador
 nomes.txt
+mascote.txt
 *.jpg
 *.jpeg
 *.heic
