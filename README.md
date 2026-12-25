@@ -26,7 +26,7 @@ A Mila e a Leia, que deram origem ao projeto:
 
 ## Como trocar
 
-![As listas de mascotes e de fantasias](imagens/menus.png)
+![O menu do botão direito e as listas de mascotes, tamanhos e fantasias](imagens/menus.png)
 
 Para trocar, clique com o botão direito e escolha **Mascote**: abre uma lista com os nove, e um clique já troca. A escolha fica em `mascote.txt`, na mesma pasta do programa, e vale na próxima vez que ele abrir. Sem o arquivo, voltam a Mila e a Leia.
 
