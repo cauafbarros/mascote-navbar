@@ -32,6 +32,8 @@ Para trocar, clique com o botão direito e escolha **Mascote**: abre uma lista c
 
 Em **Fantasia** também abre uma lista, com "automática", as 11 fantasias e "nenhuma". As listas ficam abertas para você experimentar; "Voltar" ou `Esc` retorna ao menu.
 
+Em **Tamanho** dá para deixar o mascote pequeno, médio (o padrão) ou grande. Só o desenho muda: menus, balões e letras ficam iguais. A escolha também fica em `mascote.txt`.
+
 ## Dicas do Crimpinho
 
 Quando o Crimpinho é o mascote, ele solta uma dica curta de rede num balãozinho: a primeira depois de uns 10 minutos e, no máximo, uma por hora. O balão some em 12 segundos ou com um clique e não tira o foco do que você está digitando. Não aparece de madrugada, com o mascote dormindo, com o menu aberto ou com um programa em tela cheia. "Brincar agora" às vezes também mostra uma. Para desligar, desmarque **Dar dicas** no menu.
@@ -58,7 +60,7 @@ As falas usam o mesmo balãozinho das dicas: somem em uns 4 segundos ou com um c
 - **Clique esquerdo:** pergunta onde abrir o Claude (App, Navegador ou Terminal).
 - Ficam só em cima da bandeja, da setinha até o relógio.
 - **Arrastar:** muda o mascote de lugar dentro dessa área.
-- **Clique direito:** ficar no lugar, brincar agora, escolher a fantasia e o mascote, ligar ou desligar as dicas (Crimpinho) e as falas (Clickzinho), iniciar com o Windows ou sair.
+- **Clique direito:** ficar no lugar, brincar agora, escolher a fantasia, o mascote e o tamanho, ligar ou desligar as dicas (Crimpinho) e as falas (Clickzinho), iniciar com o Windows ou sair.
 - Usam uma fantasia nas datas comemorativas.
 - Somem quando há um programa em tela cheia.
 

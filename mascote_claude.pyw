@@ -35,6 +35,7 @@ URL_INSTALAR = "https://code.claude.com/docs/en/setup"
 CHAVE_RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 NOME_RUN = "MascoteClaude"
 QUADRO_MS = 90
+TAMANHOS = ("pequeno", "médio", "grande")  # do mascote na tela
 NOITE = (0, 8)  # das 00h às 8h o mascote só dorme
 SONO_S = 180  # à noite, segundos até voltar a dormir depois de um clique
 OCIOSO_S = 600  # segundos sem mouse e teclado no PC até dormir
@@ -4140,10 +4141,30 @@ def ler_fala():
     return "fala=não" not in [linha.strip() for linha in _ler_config()[1:]]
 
 
-def gravar_mascote(nome, dicas=True, fala=True):
+def ler_tamanho():
+    """"médio" se não houver a linha "tamanho=..." ou se o valor não existir."""
+    for linha in _ler_config()[1:]:
+        chave, _, valor = linha.strip().partition("=")
+        if chave == "tamanho" and valor in TAMANHOS:
+            return valor
+    return "médio"
+
+
+def zoom_do_tamanho(medio, tamanho):
+    """Zoom inteiro do desenho em cada tamanho, a partir do zoom médio."""
+    if tamanho == "pequeno":
+        return max(1, min(medio - 1, round(medio * 2 / 3)))
+    if tamanho == "grande":
+        return max(medio + 1, round(medio * 4 / 3))
+    return medio
+
+
+def gravar_mascote(nome, dicas=True, fala=True, tamanho="médio"):
     try:
         ARQUIVO_MASCOTE.write_text(nome + "\n" + ("" if dicas else "dicas=não\n")
-                                   + ("" if fala else "fala=não\n"), encoding="utf-8")
+                                   + ("" if fala else "fala=não\n")
+                                   + ("" if tamanho == "médio" else f"tamanho={tamanho}\n"),
+                                   encoding="utf-8")
     except OSError:
         pass  # pasta protegida: só não lembra na próxima vez
 
@@ -4200,7 +4221,9 @@ class Aplicativo:
         self.root = root
         dpi = root.winfo_fpixels("1i")
         self.escala = dpi / 96
-        self.zoom = max(2, round(3 * self.escala))
+        self.zoom_medio = max(2, round(3 * self.escala))
+        self.tamanho = ler_tamanho()
+        self.zoom = zoom_do_tamanho(self.zoom_medio, self.tamanho)  # só o desenho muda
         self.zoom_letra = max(2, round(2 * self.escala))
         self.escolha = "automática"  # ou "nenhuma", ou o nome de uma fantasia
         self.larg, self.alt = PALCO_L * self.zoom, PALCO_A * self.zoom
@@ -4316,6 +4339,45 @@ class Aplicativo:
             return dir_ - self.larg
         return max(esq, min(bandeja, dir_ - self.larg))
 
+    def esticar(self, extra):
+        """Altura a mais no alto da janela, para o balãozinho ou o nome."""
+        self.extra = extra
+        self.tela.configure(height=self.alt + extra, scrollregion=(0, -extra, self.larg, self.alt))
+        self.tela.yview_moveto(0)
+
+    def aplicar_tamanho(self, tamanho):
+        """Muda o zoom do desenho sem mexer no lugar, na fantasia nem na cena em andamento."""
+        self.fechar_dica()
+        self.esconder_nome()
+        integrantes = self.mascote.integrantes
+        meio = sum(c.centro for c in integrantes) / len(integrantes)
+        centro = self.x + meio * self.zoom  # fica no mesmo ponto da tela
+        antigo, self.tamanho = self.zoom, tamanho
+        self.zoom = zoom_do_tamanho(self.zoom_medio, tamanho)
+        self.larg, self.alt = PALCO_L * self.zoom, PALCO_A * self.zoom
+        self.tela.configure(width=self.larg)
+        self.esticar(0)
+        # objetos parados não são reposicionados a cada quadro: as coordenadas mudam aqui
+        for item in (self.z, *self.itens.values()):
+            x, y = self.tela.coords(item)
+            self.tela.coords(item, round(x / antigo) * self.zoom, round(y / antigo) * self.zoom)
+        antigas = self.img_z, self.imagens_extras, self.imagens  # vivas até as novas entrarem
+        self.img_z = criar_imagem(self.root, LETRA_Z, self.zoom)
+        self.tela.itemconfigure(self.z, image=self.img_z)
+        nomes = {str(img): n for n, img in self.imagens_extras.items()}
+        self.imagens_extras = {n: criar_imagem(self.root, g, self.zoom) for n, g in
+                               {**self.mascote.extras, **self.mascote.variantes}.items()}
+        for item in self.itens.values():  # cada objeto continua com o desenho que mostrava
+            atual = nomes[self.tela.itemcget(item, "image")]
+            self.tela.itemconfigure(item, image=self.imagens_extras[atual])
+        self.imagens = Imagens(self.root, self.grades, self.zoom)
+        for c in integrantes:
+            c.desenhado = None
+        self.desenhar()
+        del antigas
+        self.x = centro - meio * self.zoom
+        self.posicionar()
+
     def por(self, item, x, y, altura):
         """Coloca um item com a base a 'y' células do chão."""
         self.tela.coords(item, round(x) * self.zoom, (PALCO_A - altura - round(y)) * self.zoom)
@@ -4404,7 +4466,7 @@ class Aplicativo:
         self.fala = not self.fala
         if not self.fala:
             self.fechar_dica()
-        gravar_mascote(self.mascote.nome, self.dicas, self.fala)
+        gravar_mascote(self.mascote.nome, self.dicas, self.fala, self.tamanho)
         self.fechar_balao()
 
     def falar(self, texto, duracao):
@@ -4414,6 +4476,10 @@ class Aplicativo:
         zl = self.zoom_letra
         self.dica = texto
         self.dica_fim = time.monotonic() + duracao
+        # janela estreita (pequeno): letra menor só se a maior palavra não couber
+        maior = max(pixels_texto(palavra)[1] for palavra in texto.split())
+        while zl > 1 and maior > self.larg // zl - 8:
+            zl -= 1
         linhas = quebrar_linhas(self.dica, self.larg // zl - 14)
         self.img_dica = imagem_texto(self.root, linhas, CORES["2"], zl)
         larg = self.img_dica.width() + 8 * zl
@@ -4428,10 +4494,7 @@ class Aplicativo:
         meio = c.centro * self.zoom
         x0 = int(min(max(meio - larg / 2, 0), self.larg - larg))
         x1 = x0 + larg
-        self.extra = max(0, -int(y0))
-        self.tela.configure(height=self.alt + self.extra,
-                            scrollregion=(0, -self.extra, self.larg, self.alt))
-        self.tela.yview_moveto(0)
+        self.esticar(max(0, -int(y0)))
         tags, borda, fundo = ("dica", "sobre"), CORES["2"], "#fffaf0"
         px = min(max(meio, x0 + 3 * ponta), x1 - 3 * ponta)
 
@@ -4455,9 +4518,7 @@ class Aplicativo:
             return
         self.dica = None
         self.tela.delete("dica")
-        self.extra = 0
-        self.tela.configure(height=self.alt, scrollregion=(0, 0, self.larg, self.alt))
-        self.tela.yview_moveto(0)
+        self.esticar(0)
         self.posicionar()
 
     def cuidar_das_dicas(self):
@@ -4472,7 +4533,7 @@ class Aplicativo:
         self.dicas = not self.dicas
         if not self.dicas:
             self.fechar_dica()
-        gravar_mascote(self.mascote.nome, self.dicas, self.fala)
+        gravar_mascote(self.mascote.nome, self.dicas, self.fala, self.tamanho)
         self.fechar_balao()
 
     def animar(self):
@@ -4545,18 +4606,36 @@ class Aplicativo:
             self.espera_nome = self.root.after(600, self.mostrar_nome, c)
 
     def mostrar_nome(self, c):
-        x = c.centro * self.zoom
-        meia = TEXTO_A * self.zoom_letra // 2 + 2
-        y = meia + (PALCO_A - 46) * self.zoom  # na altura de sempre, perto de quem é
+        x, folga = c.centro * self.zoom, round(4 * self.escala)
+        img, zl = self.img_nomes[c], self.zoom_letra
+        # no pequeno, letra menor se o nome for mais largo que a janela
+        while self.zoom < self.zoom_medio and zl > 1 and img.width() + 2 * folga + 2 > self.larg:
+            zl -= 1
+            img = self.img_nome_menor = imagem_texto(self.root, [c.nome], CORES["2"], zl)
+        meia = TEXTO_A * zl // 2 + 2
         if self.mascote.placa_acima:
             grade = self.grades[c.raca, c.pose, c.espelhada]
             cabeca = next(i for i, l in enumerate(grade) if l.strip("."))
-            topo = (PALCO_A - c.alt - round(c.y) + cabeca) * self.zoom
-            y = max(meia, min(y, topo - meia))
+
+        def altura(zoom):
+            y = meia + (PALCO_A - 46) * zoom  # na altura de sempre, perto de quem é
+            if self.mascote.placa_acima:
+                topo = (PALCO_A - c.alt - round(c.y) + cabeca) * zoom
+                y = max(meia, min(y, topo - meia))
+            return y
+
+        y = altura(self.zoom)
+        if self.zoom < self.zoom_medio:  # não desce sobre o rosto mais do que no médio
+            y = min(y, (altura(self.zoom_medio) + meia) * self.zoom // self.zoom_medio - meia)
+        if self.zoom != self.zoom_medio:  # e não sai pelos lados da janela
+            borda = img.width() // 2 + folga + 1
+            x = min(max(x, borda), self.larg - borda)
+        if y < meia:  # faltou espaço em cima: a janela cresce, como no balãozinho
+            self.esticar(max(self.extra, int(meia - y)))
+            self.posicionar()
         self.tela.coords(self.placa_texto, x, y)
-        self.tela.itemconfigure(self.placa_texto, image=self.img_nomes[c], state="normal")
+        self.tela.itemconfigure(self.placa_texto, image=img, state="normal")
         x0, y0, x1, y1 = self.tela.bbox(self.placa_texto)
-        folga = round(4 * self.escala)
         self.tela.coords(self.placa, x0 - folga, y0 - 1, x1 + folga, y1 + 1)
         self.tela.itemconfigure(self.placa, state="normal")
 
@@ -4566,6 +4645,9 @@ class Aplicativo:
         self.espera_nome = self.sob_mouse = None
         for item in (self.placa, self.placa_texto):
             self.tela.itemconfigure(item, state="hidden")
+        if self.extra and not self.dica:
+            self.esticar(0)
+            self.posicionar()
 
     # ----- mouse
     def apertou(self, ev):
@@ -4631,21 +4713,23 @@ class Aplicativo:
                  ("Brincar agora", self.brincar_agora, "vazio"),
                  (f"Fantasia: {self.escolha} >", lambda: self.abrir_lista("fantasia"), "vazio"),
                  (f"Mascote: {self.mascote.nome} >", lambda: self.abrir_lista("mascote"), "vazio"),
+                 (f"Tamanho: {self.tamanho} >", lambda: self.abrir_lista("tamanho"), "vazio"),
                  ("Iniciar com o Windows", self.alternar_inicio, inicia_com_windows()),
                  ("Sair", self.root.destroy, "vazio")]
         if self.mascote.da_dicas:
-            itens.insert(4, ("Dar dicas", self.alternar_dicas, self.dicas))
+            itens.insert(5, ("Dar dicas", self.alternar_dicas, self.dicas))
         if self.mascote.fala_cursor:
-            itens.insert(4, ("Falar com o cursor", self.alternar_fala, self.fala))
+            itens.insert(5, ("Falar com o cursor", self.alternar_fala, self.fala))
         maiores = ["Iniciar com o Windows", "Falar com o cursor", "Fantasia: Dia dos Namorados >"]
         maiores += [f"Mascote: {nome} >" for nome in MASCOTES]
+        maiores += [f"Tamanho: {tamanho} >" for tamanho in TAMANHOS]
         larg = max(pixels_texto(texto)[1] for texto in maiores) + 26
         for texto, acao, marca in itens:
             self.botoes.append(BotaoPixel(self.quadro, texto, acao, larg, self.zoom_letra, marca))
             self.botoes[-1].pack(pady=self.zoom_letra)
         self.mostrar_janela(foco)
 
-    # ----- listas de escolha (mascote e fantasia)
+    # ----- listas de escolha (mascote, fantasia e tamanho)
     def abrir_lista(self, tipo):
         """Todas as opções de uma vez, no lugar do menu."""
         self.ultima_interacao = time.monotonic()
@@ -4653,7 +4737,7 @@ class Aplicativo:
         esq, topo, dir_, base = self.area
         # mais colunas e, se preciso, letra menor, até caber na área útil
         for zoom in range(self.zoom_letra, 0, -1):
-            for colunas in (2, 3, 4):
+            for colunas in (3,) if tipo == "tamanho" else (2, 3, 4):  # os três numa linha
                 atual = self.montar_lista(tipo, zoom, colunas)
                 self.balao.update_idletasks()
                 if (self.balao.winfo_reqwidth() <= dir_ - esq - 8
@@ -4665,6 +4749,8 @@ class Aplicativo:
         """Monta a janela da lista e devolve a posição da opção atual."""
         if tipo == "mascote":
             titulo, opcoes, atual = "Escolha o mascote", list(MASCOTES), self.mascote.nome
+        elif tipo == "tamanho":
+            titulo, opcoes, atual = "Escolha o tamanho", list(TAMANHOS), self.tamanho
         else:
             titulo, atual = "Escolha a fantasia", self.escolha
             opcoes = ["automática", *FANTASIAS, "nenhuma"]
@@ -4713,15 +4799,20 @@ class Aplicativo:
         if tipo == "fantasia":
             self.escolha = opcao
             self.vestir()
+        elif tipo == "tamanho":
+            if opcao != self.tamanho:
+                self.aplicar_tamanho(opcao)
+                gravar_mascote(self.mascote.nome, self.dicas, self.fala, opcao)
+                self.posicionar_balao()  # o mascote grande não fica coberto
         elif opcao != self.mascote.nome:
             self.carregar(opcao)
-            gravar_mascote(opcao, self.dicas, self.fala)
+            gravar_mascote(opcao, self.dicas, self.fala, self.tamanho)
             self.trocar_cena("atencao")
         for botao, nome in zip(self.botoes, self.lista[0]):
             botao.marcar(nome == opcao)
 
     def voltar_ao_menu(self, tipo):
-        self.abrir_menu(None, foco=2 if tipo == "fantasia" else 3)
+        self.abrir_menu(None, foco={"fantasia": 2, "mascote": 3, "tamanho": 4}[tipo])
 
     def alternar_paradas(self):
         self.paradas = not self.paradas
